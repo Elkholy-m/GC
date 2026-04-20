@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "python-objects.h"
+#include "python_new.h"
 #include <stdbool.h>
 
 
@@ -13,6 +13,37 @@ const char* map_enum[] = {
     [VECTOR]  = "VECTOR",
     [ARRAY]   = "ARRAY",
 };
+
+void free_python_obj_vm(PythonObject* obj) {
+    if (obj == NULL) { return; }
+
+    switch (obj->kind) {
+        case INTEGER:
+        case FLOAT: {
+            break;
+        }
+
+        case STRING: {
+            free(obj->data.v_string);
+            break;
+        }
+
+        case VECTOR: {
+            break;
+        }
+
+        case ARRAY: {
+            free(obj->data.v_array.elements);
+            break;
+        }
+
+        default:
+            assert(false);
+            return;
+    }
+
+    free(obj);
+}
 
 void free_python_obj(PythonObject* obj) {
     if (obj == NULL) { return; }
@@ -39,6 +70,7 @@ void free_python_obj(PythonObject* obj) {
             for (int i = 0; i < obj->data.v_array.size; ++i) {
                 dec_ref_count(obj->data.v_array.elements[i]);
             }
+            free(obj->data.v_array.elements);
             break;
         }
 
@@ -64,32 +96,35 @@ void dec_ref_count(PythonObject* obj) {
     }
 }
 
-PythonObject *new_python_object() {
+PythonObject *new_python_object(VM* vm) {
     PythonObject * obj = calloc(sizeof(PythonObject) , 1);
     if (obj == NULL) { return NULL; }
 
     obj->ref_count = 1;
+    obj->is_marked = false;
+
+    track_object(vm, obj);
     return obj;
 }
 
-PythonObject *new_python_int(int value) {
-    PythonObject * obj = new_python_object();
+PythonObject *new_python_int(VM* vm, int value) {
+    PythonObject * obj = new_python_object(vm);
     obj->kind = INTEGER;
     obj->data.v_int = value;
 
     return obj;
 }
 
-PythonObject *new_python_float(float value) {
-    PythonObject * obj = new_python_object();
+PythonObject *new_python_float(VM* vm, float value) {
+    PythonObject * obj = new_python_object(vm);
     obj->kind = FLOAT;
     obj->data.v_float = value;
 
     return obj;
 }
 
-PythonObject *new_python_string(char *value) {
-    PythonObject * obj = new_python_object()    ;
+PythonObject *new_python_string(VM* vm, char *value) {
+    PythonObject * obj = new_python_object(vm)    ;
     char* str_in_heap = malloc(sizeof(char) * strlen(value) + 1);
     if (str_in_heap == NULL) {
         free(obj);
@@ -104,10 +139,10 @@ PythonObject *new_python_string(char *value) {
     return obj;
 }
 
-PythonObject *new_python_vector(PythonObject *x, PythonObject *y,  PythonObject *z) {
+PythonObject *new_python_vector(VM* vm, PythonObject *x, PythonObject *y,  PythonObject *z) {
     if (!x || !y || !z) { return NULL; }
     
-    PythonObject *obj = new_python_object();
+    PythonObject *obj = new_python_object(vm);
     obj->kind = VECTOR;
     obj->data.v_vector =  (Vector) { .x = x, .y = y, .z = z };
 
@@ -119,8 +154,8 @@ PythonObject *new_python_vector(PythonObject *x, PythonObject *y,  PythonObject 
     return obj;
 }
 
-PythonObject *new_python_array(size_t size) {
-    PythonObject *obj = new_python_object();    
+PythonObject *new_python_array(VM* vm, size_t size) {
+    PythonObject *obj = new_python_object(vm);    
     PythonObject **arr_elemnets = calloc(size, sizeof(PythonObject*));
     if (!arr_elemnets) {
         free(obj);
@@ -223,17 +258,17 @@ void display_python_objects(PythonObject* obj, int level) {
 }
 
 
-PythonObject* add_objects(PythonObject *a, PythonObject *b) {
+PythonObject* add_objects(VM* vm, PythonObject *a, PythonObject *b) {
     if (!a || !b) { return NULL; }
 
     switch (a->kind) {
         case INTEGER: {
             switch (b->kind) {
                 case INTEGER: {
-                    return new_python_int(a->data.v_int + b->data.v_int);
+                    return new_python_int(vm, a->data.v_int + b->data.v_int);
                 }
                 case FLOAT: {
-                    return new_python_float((float) a->data.v_int + b->data.v_float);
+                    return new_python_float(vm, (float) a->data.v_int + b->data.v_float);
                 }
                 default: {
                     return NULL;
@@ -244,10 +279,10 @@ PythonObject* add_objects(PythonObject *a, PythonObject *b) {
         case FLOAT: {
             switch (b->kind) {
                 case FLOAT: {
-                    return new_python_float(a->data.v_float + b->data.v_float);
+                    return new_python_float(vm, a->data.v_float + b->data.v_float);
                 }
                 default: {
-                    return add_objects(b, a);
+                    return add_objects(vm, b, a);
                 }
             }
         }
@@ -260,7 +295,7 @@ PythonObject* add_objects(PythonObject *a, PythonObject *b) {
                     strcat(dest_str, a->data.v_string);
                     strcat(dest_str, b->data.v_string);
 
-                    PythonObject* obj = new_python_string(dest_str);
+                    PythonObject* obj = new_python_string(vm, dest_str);
                     free(dest_str);
                     return obj;
                 }
@@ -273,10 +308,10 @@ PythonObject* add_objects(PythonObject *a, PythonObject *b) {
         case VECTOR: {
             switch (b->kind) {
                 case VECTOR: {
-                    return new_python_vector(
-                        add_objects(a->data.v_vector.x, b->data.v_vector.x),
-                        add_objects(a->data.v_vector.y, b->data.v_vector.y),
-                        add_objects(a->data.v_vector.z, b->data.v_vector.z)
+                    return new_python_vector(vm,
+                        add_objects(vm, a->data.v_vector.x, b->data.v_vector.x),
+                        add_objects(vm, a->data.v_vector.y, b->data.v_vector.y),
+                        add_objects(vm, a->data.v_vector.z, b->data.v_vector.z)
                     );
                 }
                 default: {
@@ -291,7 +326,7 @@ PythonObject* add_objects(PythonObject *a, PythonObject *b) {
                     size_t a_size = a->data.v_array.size;
                     size_t b_size = b->data.v_array.size;
                     size_t total_array_len = a_size + b_size;
-                    PythonObject* obj = new_python_array(total_array_len);
+                    PythonObject* obj = new_python_array(vm, total_array_len);
                     for (int i = 0; i < a_size; i++) {
                         python_array_set(obj, i, python_array_get(a, i));
                     }

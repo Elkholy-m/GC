@@ -1,3 +1,4 @@
+#pragma once
 #include <stdlib.h>
 #include <stdbool.h>
 
@@ -34,22 +35,8 @@ typedef union {
 } Data;
 
 typedef struct python_object{
+    bool is_marked;
     int ref_count;
     DataType kind;
     Data data;
 } PythonObject;
-
-PythonObject *new_python_object();
-PythonObject *new_python_int(int value);
-PythonObject *new_python_float(float value);
-PythonObject *new_python_string(char *value);
-PythonObject *new_python_vector(PythonObject *x, PythonObject *y,  PythonObject *z);
-PythonObject *new_python_array(size_t size);
-PythonObject* add_objects(PythonObject *a, PythonObject *b);
-PythonObject *python_array_get(PythonObject *obj, size_t idx);
-bool python_array_set(PythonObject *obj, size_t idx, PythonObject *value);
-size_t get_length(PythonObject* obj);
-void inc_ref_count(PythonObject* obj);
-void dec_ref_count(PythonObject* obj);
-void free_python_obj(PythonObject* obj);
-void display_python_objects(PythonObject* obj, int level);

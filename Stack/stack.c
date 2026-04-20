@@ -2,28 +2,17 @@
 #include <stdlib.h>
 #include "stack.h"
 
-int main() {
-    Stack* stack_of_int = new_stack(10);
-    int int_1 = 10;
-    int int_2 = 20;
-    int int_3 = 30;
-    int int_4 = 40;
-    int int_5 = 50;
+void stack_remove_nulls(Stack *s) {
+    if (s == NULL) { return; }
 
-    stack_push(stack_of_int, (void *)&int_1);
-    stack_push(stack_of_int, (void *)&int_2);
-    stack_push(stack_of_int, (void *)&int_3);
-    stack_push(stack_of_int, (void *)&int_4);
-    stack_push(stack_of_int, (void *)&int_5);
-
-    while (stack_of_int->size > 0) {
-        void* element = stack_pop(stack_of_int);
-        printf("%d\n", *(int*)element);
+    size_t new_count = 0;
+    for (size_t i = 0; i < s->size; i++) {
+        if (s->data[i] != NULL) {
+            s->data[new_count++] = s->data[i];
+        }
     }
 
-
-    free_stack(stack_of_int);
-    return 0;
+    s->size = new_count;
 }
 
 Stack *new_stack(size_t capacity) {
