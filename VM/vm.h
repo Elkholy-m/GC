@@ -16,7 +16,7 @@ void free_vm(VM* vm);
 
 Frame* new_frame(VM* vm);
 void free_frame(Frame* frame);
-void stack_frame_push(VM* s, Frame* frame);
+void stack_frame_push(VM* vm, Frame* frame);
 void track_object(VM* vm, PythonObject* obj);
 void frame_reference_obj(Frame* frame, PythonObject* obj);
 void mark(VM* vm);

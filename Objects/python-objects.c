@@ -1,3 +1,4 @@
+#include "python-objects.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +43,7 @@ void free_python_obj_vm(PythonObject* obj) {
             return;
     }
 
+    printf("[MARK && SWEEP] object kind: %s got free successfully\n", map_enum[obj->kind]);
     free(obj);
 }
 
@@ -79,6 +81,7 @@ void free_python_obj(PythonObject* obj) {
             return;
     }
 
+    printf("[REFERENCE COUNTING] object kind: %s got free successfully\n", map_enum[obj->kind]);
     free(obj);
 }
 

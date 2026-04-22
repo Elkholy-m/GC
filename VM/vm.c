@@ -18,9 +18,10 @@ void sweep(VM* vm) {
         if (obj->is_marked) {
             obj->is_marked = false;
         } else {
-            free_python_obj(obj);
+            free_python_obj_vm(obj);
 
-            // ENSURE THE POINTER NOT POIT TO DATA THAT IS GOT FREED;
+            // AVOID DANGLING POINTERS
+            // ENSURE THE POINTER NOT POINT TO DATA THAT IS GOT FREED;
             vm->objects->data[i] = NULL;
         }
     }
@@ -36,9 +37,12 @@ void trace(VM* vm) {
         return;
     }
 
+    // GOT ALL THE ROOT OBJECTS OF THE FRAMES
     for (int i = 0; i < vm->objects->size; ++i) {
         PythonObject* obj = vm->objects->data[i];
-        stack_push(grey_objects, (void *)obj);
+        if (!obj && obj->is_marked == true) {
+            stack_push(grey_objects, (void *)obj);
+        }
     }
 
     while (grey_objects->size > 0) {
@@ -183,10 +187,6 @@ void free_vm(VM *vm) {
     }
 
     if (vm->objects) {
-        for (int i = 0; i < vm->objects->size; i++) {
-            PythonObject* obj = stack_pop(vm->objects);
-            free_python_obj_vm(obj);
-        }
         free_stack(vm->objects);
     }
 
